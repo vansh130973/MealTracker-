@@ -1,0 +1,6 @@
+{
+  "name": "FitQuest",
+  "description": "Turn your daily workouts into an adventure. Explore worlds, complete fitness missions, earn XP and rewards, and track progress safely.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

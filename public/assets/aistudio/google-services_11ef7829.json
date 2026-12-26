@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "103570001973",
+    "project_id": "sturdy-glass-n4cnq",
+    "storage_bucket": "sturdy-glass-n4cnq.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:103570001973:android:87dfdcbdb52be86057e17c",
+        "android_client_info": {
+          "package_name": "com.vitalplate.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "103570001973-fgbvki0q9rtfir0dj3iv7f47str6lvig.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vitalplate.app",
+            "certificate_hash": "47579aced03a83400fabf8b3984422108c7b12c9"
+          }
+        },
+        {
+          "client_id": "103570001973-1tf1quen7m1k5q3tbe2mttkind859r4g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZeUkHN7rM5tIxrp9YVA_pvUw7k8Da6BA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "103570001973-1tf1quen7m1k5q3tbe2mttkind859r4g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

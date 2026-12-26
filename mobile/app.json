@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "VitalPlate",
+    "slug": "vitalplate",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#009B77"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vitalplate.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow VitalPlate to take photos of your meals to estimate calories and macros.",
+        "NSPhotoLibraryUsageDescription": "Allow VitalPlate to choose meal photos from your library to estimate calories and macros."
+      }
+    },
+    "android": {
+      "package": "com.vitalplate.app",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#009B77"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow VitalPlate to access your photos to analyze meal calories.",
+          "cameraPermission": "Allow VitalPlate to open the camera to snap meals for calorie analysis."
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.103570001973-1tf1quen7m1k5q3tbe2mttkind859r4g"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d648291a-5e3f-44ec-a98f-9917f64f2fe3"
+      }
+    }
+  }
+}
