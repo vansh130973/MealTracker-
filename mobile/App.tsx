@@ -11,8 +11,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { BarChart3, Camera, Home, Lock, LogOut, MessageCircle, Plus, Shield, UserRound } from 'lucide-react-native';
-import { auth, authFetch, logOut } from './src/firebase';
+import { BarChart3, Camera, ChefHat, Home, Lock, LogOut, MessageCircle, Plus, Shield, UserRound } from 'lucide-react-native';
+import { API_BASE_URL, auth, authFetch, logOut } from './src/firebase';
 import {
   buildWeeklyCalorieSeries,
   calculateDailySummary,
@@ -22,6 +22,7 @@ import {
 } from './src/rules';
 import { getTheme } from './src/theme';
 import type {
+  AdminFoodItem,
   FoodCatalogItem,
   HealthAppState,
   HealthProfile,
@@ -38,17 +39,23 @@ import { TrackersScreen } from './src/screens/TrackersScreen';
 import { CoachScreen } from './src/screens/CoachScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { AdminScreen } from './src/screens/AdminScreen';
+import { ProMealsScreen } from './src/screens/ProMealsScreen';
 import { FoodSearchModal } from './src/components/FoodSearchModal';
+import { FOOD_CATALOG } from './src/foods';
 
 const THEME_KEY = 'vitalplate_theme';
 
 const TABS: Array<{ key: NavTab; label: string; Icon: typeof Home }> = [
   { key: 'home', label: 'Home', Icon: Home },
   { key: 'snap', label: 'Snap', Icon: Camera },
-  { key: 'trackers', label: 'Trackers', Icon: BarChart3 },
+  { key: 'meals', label: 'Meals', Icon: ChefHat },
+  { key: 'trackers', label: 'Track', Icon: BarChart3 },
   { key: 'coach', label: 'Coach', Icon: MessageCircle },
   { key: 'profile', label: 'Profile', Icon: UserRound },
 ];
+
+const isProLockedTab = (tabKey: NavTab): tabKey is 'snap' | 'meals' | 'coach' =>
+  tabKey === 'snap' || tabKey === 'meals' || tabKey === 'coach';
 
 function MainApp() {
   const [themeMode, setThemeMode] = useState<ThemeMode>('light');
@@ -60,8 +67,12 @@ function MainApp() {
   const [cloudError, setCloudError] = useState('');
   const [foodModalOpen, setFoodModalOpen] = useState(false);
   const [foodModalSlot, setFoodModalSlot] = useState<MealSlot>('lunch');
-  const [upgradePromptTab, setUpgradePromptTab] = useState<'snap' | 'coach' | null>(null);
+  const [upgradePromptTab, setUpgradePromptTab] = useState<'snap' | 'meals' | 'coach' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [catalogFoods, setCatalogFoods] = useState<FoodCatalogItem[]>(FOOD_CATALOG);
+  const [proMeals, setProMeals] = useState<AdminFoodItem[]>([]);
+  const [proMealsLoading, setProMealsLoading] = useState(false);
+  const [proMealsError, setProMealsError] = useState('');
   const didInitialRedirectRef = useRef(false);
 
   const theme = useMemo(() => getTheme(themeMode), [themeMode]);
@@ -134,10 +145,53 @@ function MainApp() {
   const isPro = state?.subscription.isActive ?? false;
   const canUseAiFeatures = isPro || isAdmin;
 
+  const loadCatalogFoods = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/config/ui`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { foods?: FoodCatalogItem[] };
+      if (Array.isArray(data.foods) && data.foods.length > 0) {
+        setCatalogFoods(data.foods);
+      }
+    } catch {
+      // Keep bundled catalog fallback
+    }
+  }, []);
+
+  const loadProMeals = useCallback(async () => {
+    setProMealsLoading(true);
+    setProMealsError('');
+    try {
+      const res = await authFetch('/api/pro/meals');
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || 'Could not load recipes.');
+      }
+      const data = (await res.json()) as { meals?: AdminFoodItem[] };
+      setProMeals(data.meals || []);
+    } catch (err) {
+      setProMealsError(err instanceof Error ? err.message : 'Unable to load recipes.');
+    } finally {
+      setProMealsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalogFoods();
+  }, [loadCatalogFoods]);
+
+  useEffect(() => {
+    if (user && canUseAiFeatures) {
+      void loadProMeals();
+    } else {
+      setProMeals([]);
+    }
+  }, [user, canUseAiFeatures, loadProMeals]);
+
   const navigateToTab = useCallback(
     (nextTab: NavTab) => {
-      if ((nextTab === 'snap' || nextTab === 'coach') && !canUseAiFeatures) {
-        setUpgradePromptTab(nextTab);
+      if (isProLockedTab(nextTab) && !canUseAiFeatures) {
+        setPendingProPrompt(nextTab);
         return;
       }
       if (nextTab === 'admin' && !isAdmin) {
@@ -148,9 +202,13 @@ function MainApp() {
     [canUseAiFeatures, isAdmin]
   );
 
+  function setPendingProPrompt(t: 'snap' | 'meals' | 'coach') {
+    setUpgradePromptTab(t);
+  }
+
   useEffect(() => {
     if (!state) return;
-    if (!canUseAiFeatures && (tab === 'snap' || tab === 'coach')) {
+    if (!canUseAiFeatures && isProLockedTab(tab)) {
       setTab('home');
     }
     if (!isAdmin && tab === 'admin') {
@@ -456,6 +514,21 @@ function MainApp() {
           />
         )}
 
+        {tab === 'meals' && canUseAiFeatures && (
+          <ProMealsScreen
+            meals={proMeals}
+            loading={proMealsLoading}
+            error={proMealsError}
+            dietPreference={state.profile.dietPreference}
+            theme={theme}
+            onRetry={() => void loadProMeals()}
+            onLogMeal={(payload) => {
+              handleAddFood(payload);
+              setTab('home');
+            }}
+          />
+        )}
+
         {tab === 'trackers' && (
           <TrackersScreen
             profile={state.profile}
@@ -545,7 +618,7 @@ function MainApp() {
           <View style={[styles.tabBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
             {TABS.map(({ key, label, Icon }) => {
               const active = tab === key;
-              const locked = (key === 'snap' || key === 'coach') && !canUseAiFeatures;
+              const locked = isProLockedTab(key) && !canUseAiFeatures;
               const color = active ? theme.primaryText : theme.subtle;
               return (
                 <Pressable key={key} onPress={() => navigateToTab(key)} style={styles.tabItem}>
@@ -568,6 +641,8 @@ function MainApp() {
       <FoodSearchModal
         visible={foodModalOpen}
         initialSlot={foodModalSlot}
+        catalogFoods={catalogFoods}
+        proMeals={proMeals}
         theme={theme}
         onClose={() => setFoodModalOpen(false)}
         onAddFood={handleAddFood}
@@ -591,8 +666,10 @@ function MainApp() {
             <Text style={[styles.errSub, { color: theme.muted }]}>
               {upgradePromptTab === 'coach'
                 ? 'AI Nutrition Coach is available with VitalPlate Pro.'
-                : 'AI Meal Snap is available with VitalPlate Pro.'}{' '}
-              Upgrade on VitalPlate web (₹149/month, ₹699/6 months, or ₹1,199/year) to unlock both features on mobile.
+                : upgradePromptTab === 'meals'
+                  ? 'Full Meals & Recipes (ingredients & how to make it) are available with VitalPlate Pro.'
+                  : 'AI Meal Snap is available with VitalPlate Pro.'}{' '}
+              Upgrade on VitalPlate web (₹149/month, ₹699/6 months, or ₹1,199/year) to unlock all Pro features on mobile.
             </Text>
             <Pressable
               onPress={() => setUpgradePromptTab(null)}

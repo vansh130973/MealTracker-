@@ -11,15 +11,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Minus, Plus, Search, X } from 'lucide-react-native';
+import { ChefHat, Minus, Plus, Search, Sparkles, X } from 'lucide-react-native';
 import { FOOD_CATALOG } from '../foods';
 import { filterFoods, scaleFoodMacros } from '../rules';
 import type { ThemePalette } from '../theme';
-import { MEAL_SLOTS, type FoodCatalogItem, type MealSlot } from '../types';
+import { MEAL_SLOTS, type AdminFoodItem, type FoodCatalogItem, type MealSlot } from '../types';
 
 interface FoodSearchModalProps {
   visible: boolean;
   initialSlot: MealSlot;
+  catalogFoods?: FoodCatalogItem[];
+  proMeals?: AdminFoodItem[];
   theme: ThemePalette;
   onClose: () => void;
   onAddFood: (payload: { slot: MealSlot; item: FoodCatalogItem; quantity: number }) => void;
@@ -45,16 +47,20 @@ const DIET_FILTERS: Array<{ key: 'all' | 'veg' | 'vegan' | 'non_veg'; label: str
 export function FoodSearchModal({
   visible,
   initialSlot,
+  catalogFoods,
+  proMeals,
   theme,
   onClose,
   onAddFood,
   onAddCustom,
 }: FoodSearchModalProps) {
+  const catalog = catalogFoods && catalogFoods.length > 0 ? catalogFoods : FOOD_CATALOG;
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [mode, setMode] = useState<'search' | 'custom'>('search');
   const [query, setQuery] = useState('');
   const [diet, setDiet] = useState<'all' | 'veg' | 'vegan' | 'non_veg'>('all');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [recipeItem, setRecipeItem] = useState<AdminFoodItem | null>(null);
 
   const [customName, setCustomName] = useState('');
   const [customServing, setCustomServing] = useState('1 bowl');
@@ -69,10 +75,19 @@ export function FoodSearchModal({
     if (visible) {
       setSlot(initialSlot);
       setCustomError('');
+      setRecipeItem(null);
     }
   }, [visible, initialSlot]);
 
-  const results = useMemo(() => filterFoods(FOOD_CATALOG, query, diet), [query, diet]);
+  const recipeMap = useMemo(() => {
+    const map = new Map<string, AdminFoodItem>();
+    for (const m of proMeals ?? []) {
+      map.set(m.id, m);
+    }
+    return map;
+  }, [proMeals]);
+
+  const results = useMemo(() => filterFoods(catalog, query, diet), [catalog, query, diet]);
 
   const getQty = (id: string) => quantities[id] ?? 1;
   const adjustQty = (id: string, delta: number) => {
@@ -205,6 +220,10 @@ export function FoodSearchModal({
             renderItem={({ item }) => {
               const qty = getQty(item.id);
               const scaled = scaleFoodMacros(item, qty);
+              const recipe = recipeMap.get(item.id);
+              const hasRecipe =
+                Boolean(recipe) &&
+                ((recipe?.ingredients?.length ?? 0) > 0 || (recipe?.instructions?.length ?? 0) > 0);
               return (
                 <View style={[styles.foodCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={styles.foodInfo}>
@@ -217,6 +236,17 @@ export function FoodSearchModal({
                     <Text style={[styles.foodMacros, { color: theme.primaryText }]}>
                       {scaled.calories} kcal · P {scaled.proteinG}g · C {scaled.carbsG}g · F {scaled.fatG}g
                     </Text>
+                    {hasRecipe && recipe && (
+                      <Pressable
+                        onPress={() => setRecipeItem(recipe)}
+                        style={styles.recipeLink}
+                      >
+                        <ChefHat size={12} color={theme.primaryText} />
+                        <Text style={{ color: theme.primaryText, fontSize: 11, fontWeight: '700' }}>
+                          How to make ({(recipe.prepTimeMin ?? 0) + (recipe.cookTimeMin ?? 0)}m)
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
                   <View style={styles.foodActions}>
                     <View style={[styles.stepper, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -337,6 +367,90 @@ export function FoodSearchModal({
           </ScrollView>
         )}
       </KeyboardAvoidingView>
+
+      {/* Inline Recipe ("How to make it") Sheet */}
+      <Modal
+        visible={recipeItem !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRecipeItem(null)}
+      >
+        <View style={styles.recipeBackdrop}>
+          <View style={[styles.recipeSheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {recipeItem && (
+              <>
+                <View style={styles.recipeHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.recipeEyebrow, { color: theme.primaryText }]}>
+                      {recipeItem.category.toUpperCase()}
+                    </Text>
+                    <Text style={[styles.title, { color: theme.text }]}>{recipeItem.name}</Text>
+                    <Text style={[styles.foodMeta, { color: theme.muted }]}>
+                      {recipeItem.servingLabel} · {recipeItem.calories} kcal · Prep{' '}
+                      {recipeItem.prepTimeMin ?? 0}m · Cook {recipeItem.cookTimeMin ?? 0}m
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => setRecipeItem(null)} style={styles.closeBtn}>
+                    <X size={20} color={theme.muted} />
+                  </Pressable>
+                </View>
+
+                <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 12 }}>
+                  {(recipeItem.ingredients?.length ?? 0) > 0 && (
+                    <View style={{ gap: 6 }}>
+                      <Text style={[styles.recipeSection, { color: theme.text }]}>Ingredients</Text>
+                      {recipeItem.ingredients.map((ing, i) => (
+                        <Text key={`${i}-${ing}`} style={[styles.recipeBody, { color: theme.text }]}>
+                          • {ing}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+
+                  {(recipeItem.instructions?.length ?? 0) > 0 && (
+                    <View style={{ gap: 8 }}>
+                      <Text style={[styles.recipeSection, { color: theme.text }]}>How to make it</Text>
+                      {recipeItem.instructions.map((step, i) => (
+                        <View key={`${i}-${step.slice(0, 10)}`} style={styles.stepRow}>
+                          <View style={[styles.stepNum, { backgroundColor: theme.primarySoft }]}>
+                            <Text style={{ color: theme.primaryText, fontSize: 11, fontWeight: '800' }}>
+                              {i + 1}
+                            </Text>
+                          </View>
+                          <Text style={[styles.recipeBody, { flex: 1, color: theme.text }]}>{step}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  {recipeItem.healthTip ? (
+                    <View style={[styles.tipBox, { backgroundColor: theme.primarySoft }]}>
+                      <Sparkles size={14} color={theme.primaryText} />
+                      <Text style={{ flex: 1, color: theme.primaryText, fontSize: 12, lineHeight: 17 }}>
+                        {recipeItem.healthTip}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={() => {
+                      const qty = getQty(recipeItem.id);
+                      onAddFood({ slot, item: recipeItem, quantity: qty });
+                      setRecipeItem(null);
+                      onClose();
+                    }}
+                    style={[styles.saveBtn, { backgroundColor: theme.primary }]}
+                  >
+                    <Text style={styles.saveBtnText}>
+                      Add to {MEAL_SLOTS.find((m) => m.key === slot)?.shortLabel}
+                    </Text>
+                  </Pressable>
+                </ScrollView>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }
@@ -413,4 +527,14 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 12, padding: 10, borderRadius: 10, overflow: 'hidden' },
   saveBtn: { height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   saveBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  recipeLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  recipeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'flex-end' },
+  recipeSheet: { maxHeight: '86%', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
+  recipeHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  recipeEyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
+  recipeSection: { fontSize: 14, fontWeight: '700' },
+  recipeBody: { fontSize: 13, lineHeight: 19 },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  stepNum: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  tipBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, padding: 11 },
 });

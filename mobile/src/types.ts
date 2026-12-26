@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'snap' | 'trackers' | 'coach' | 'profile' | 'admin';
+export type NavTab = 'home' | 'snap' | 'meals' | 'trackers' | 'coach' | 'profile' | 'admin';
 
 export type MealSlot =
   | 'breakfast'
